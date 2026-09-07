@@ -86,8 +86,8 @@ for i = 1:3
     subplot(2,2,2)
     imagesc(t, eta_bins, db(abs(squeeze(W2DFT_original(wn_cut(i), :, :, tr_cut(i)))).^2,"power"),'interpolation','bilinear');
     set(gca,'ydir','normal');
-    ylabel('Normalized $\omega$')
-    xlabel('Space $r$ samples')
+    xlabel('Time $t$ samples')
+    ylabel('Normalized $\eta$')
     colormap("turbo")
     c = colorbar;
     c.Label.String = 'Magnitude [dB]';
