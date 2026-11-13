@@ -1,43 +1,33 @@
-function [mask, Cs] = ridge_detect_mask4D(C, fs, ks, nr, lambda, clwin_f, clwin_k, Kf, Kk)
-% ridge_detect_mask4D : builds masks around detected ridges in 4D
-%
-% INPUTS:
-%   C         : concentrated W2DFT transform [Nf, Nk, Nt, Nr]
-%   fs        : frequency axis
-%   ks        : spatial frequency axis
-%   nr        : number of ridges to detect
-%   lambda    : regularization parameter
-%   clwin_f   : clearing window (frequency)
-%   clwin_k   : clearing window (spatial-frequency)
-%   Kf        : mask half-width in frequency
-%   Kk        : mask half-width in spatial frequency
-%
-% OUTPUTS:
-%   mask      : 5D logical mask [Nf, Nk, Nt, Nr, nr]
-%   Cs        : cell array of ridge trajectories
+function [mask, Cs] = ridge_detect_mask4D(C, fs, ks, nr, lambda, clwin_f, clwin_k, Kf, Kk, threshold)
+% RIDGE_DETECT_MASK4D Local rectangular bands around ridge surfaces.
+% C: [Nf,Nk,Nt,Nr]; mask: logical [Nf,Nk,Nt,Nr,nr].
+% Kf,Kk: mask half-widths in frequency/spatial-frequency BINS.
+% Only this local rectangle is selected at an accepted (t,r).
+% threshold: amplitude threshold, independent of curvature penalty lambda.
+% If omitted, threshold=lambda reproduces the supplied brvmask convention.
 
-[Nf, Nk, Nt, Nr] = size(C);
-
-[Cs, ~] = ridge4D_mult(C, fs, ks, nr, lambda, clwin_f, clwin_k);
-
-mask = false(Nf, Nk, Nt, Nr, nr);
-
+[Nf,Nk,Nt,Nr] = size(C);
+[Cs,~] = ridge4D_mult(C,fs,ks,nr,lambda,clwin_f,clwin_k);
+mask = false(Nf,Nk,Nt,Nr,nr);
+Txs = C;
 for j = 1:nr
-    Cj = Cs{j};
+    cj = Cs{j};
     for t = 1:Nt
         for r = 1:Nr
-            f_idx = Cj(t,r,1);
-            k_idx = Cj(t,r,2);
-
-            if f_idx > 1 && k_idx > 1 && abs(C(f_idx,k_idx,t,r)) > lambda
-                
-                f_range = max(1, f_idx - Kf) : min(Nf, f_idx + Kf);
-                k_range = max(1, k_idx - Kk) : min(Nk, k_idx + Kk);
-
-                mask(f_range, k_range, t, r, j) = true;
+            fi = cj(t,r,1);
+            ki = cj(t,r,2);
+            if fi < 1 || ki < 1
+                continue; 
             end
+            if abs(Txs(fi,ki,t,r)) > threshold
+                fr = max(1,fi-Kf):min(Nf,fi+Kf);
+                kr = max(1,ki-Kk):min(Nk,ki+Kk);
+                mask(fr,kr,t,r,j) = true;
+            end
+            fr = max(1,fi-clwin_f):min(Nf,fi+clwin_f);
+            kr = max(1,ki-clwin_k):min(Nk,ki+clwin_k);
+            Txs(fr,kr,t,r) = 0;
         end
     end
 end
-
 end

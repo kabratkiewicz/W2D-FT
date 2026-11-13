@@ -1,141 +1,103 @@
 function [c, e] = ridge4D(C, fs, ks, lambda)
-% ridge4D : greedy extraction of a 4D ridge (f, k, t, r)
+% RIDGE4D Greedy ridge-surface extraction from a 4D representation.
+%
 % INPUTS:
-%   C      - 4D transform [Nf x Nk x Nt x Nr]
-%   fs     - frequency vector (length Nf)
-%   ks     - spatial frequency vector (length Nk)
-%   lambda - regularization weight
+%   C      - transform [Nf, Nk, Nt, Nr]: frequency, spatial frequency,
+%            time, and spatial position.
+%   fs     - uniformly spaced frequency axis, length Nf.
+%   ks     - uniformly spaced spatial-frequency axis, length Nk.
+%   lambda - nonnegative penalty weight for ridge second differences
+%            along time and space; not an amplitude threshold.
 %
 % OUTPUTS:
-%   c - [Nt x Nr x 2], indices of the ridge:
-%         c(:,:,1) = index in frequency dimension (f)
-%         c(:,:,2) = index in spatial frequency dimension (k)
-%   e - scalar energy of the ridge
+%   c      - ridge indices [Nt, Nr, 2]: c(:,:,1) indexes fs,
+%            c(:,:,2) indexes ks.
+%   e      - penalized log-amplitude score, not signal energy.
 
-Et = log(abs(C) + eps^0.25);
+[Nf,Nk,Nt,Nr] = size(C);
 
-domega = fs(2) - fs(1);
-dk     = ks(2) - ks(1);
+fs = double(fs(:));
+ks = double(ks(:));
 
-[Nf, Nk, Nt, Nr] = size(C);
-
-% --- parameters ---
-da_f = 10;     % maximal jump allowed in f
-da_k = 10;     % maximal jump allowed in k
-ng   = 100;    % number of random initializations
-aux_f = 0.5 * lambda * (domega^2);
-aux_k = 0.5 * lambda * (dk^2);
-
-c = zeros(Nt, Nr, 2);
-e = -Inf;
-
-% seed times for random initialization
-t_seeds = unique(round(linspace( max(1,ceil(Nt/(ng+1))), min(Nt, Nt-ceil(Nt/(ng+1))), ng )));
-
-for ts = t_seeds
-    [~, idx] = max(reshape(Et(:,:,ts,:), [], 1));
-    [f0, k0, r0] = ind2sub([Nf, Nk, Nr], idx);
-    
-    ccur = zeros(Nt, Nr, 2);   % (f_idx, k_idx)
-    ecur = 0;
-
-    ccur(ts, r0, 1) = f0;
-    ccur(ts, r0, 2) = k0;
-    ecur = ecur + Et(f0, k0, ts, r0);
-    
-    % -------------------------
-    for r = (r0+1):Nr
-        prev = squeeze(ccur(ts, r-1, :))';
-        if all(prev==0), prev = [f0, k0]; end
-        bestv = -Inf; bestfk = prev;
-        frange = max(1,prev(1)-da_f):min(Nf, prev(1)+da_f);
-        krange = max(1,prev(2)-da_k):min(Nk, prev(2)+da_k);
-        for fi = frange
-            for ki = krange
-                val = Et(fi, ki, ts, r);
-                val = val - (aux_f*(fi-prev(1))^2 + aux_k*(ki-prev(2))^2);
-                if val > bestv
-                    bestv = val;
-                    bestfk = [fi, ki];
-                end
-            end
-        end
-        ccur(ts, r, :) = bestfk;
-        ecur = ecur + bestv;
-    end
-    
-    for r = (r0-1):-1:1
-        prev = squeeze(ccur(ts, r+1, :))';
-        if all(prev==0), prev = [f0, k0]; end
-        bestv = -Inf; bestfk = prev;
-        frange = max(1,prev(1)-da_f):min(Nf, prev(1)+da_f);
-        krange = max(1,prev(2)-da_k):min(Nk, prev(2)+da_k);
-        for fi = frange
-            for ki = krange
-                val = Et(fi, ki, ts, r);
-                val = val - (aux_f*(fi-prev(1))^2 + aux_k*(ki-prev(2))^2);
-                if val > bestv
-                    bestv = val;
-                    bestfk = [fi, ki];
-                end
-            end
-        end
-        ccur(ts, r, :) = bestfk;
-        ecur = ecur + bestv;
-    end
-    
-    % -------------------------
-    % forward in time (t > ts)
-    for t = ts+1:Nt
-        for r = 1:Nr
-            prev = squeeze(ccur(t-1, r, :))';
-            if all(prev==0), prev = [f0, k0]; end
-            bestv = -Inf; bestfk = prev;
-            frange = max(1,prev(1)-da_f):min(Nf, prev(1)+da_f);
-            krange = max(1,prev(2)-da_k):min(Nk, prev(2)+da_k);
-            for fi = frange
-                for ki = krange
-                    val = Et(fi, ki, t, r);
-                    val = val - (aux_f*(fi-prev(1))^2 + aux_k*(ki-prev(2))^2);
-                    if val > bestv
-                        bestv = val;
-                        bestfk = [fi, ki];
-                    end
-                end
-            end
-            ccur(t, r, :) = bestfk;
-            ecur = ecur + bestv;
-        end
-    end
-    
-    % backward in time (t < ts)
-    for t = ts-1:-1:1
-        for r = 1:Nr
-            prev = squeeze(ccur(t+1, r, :))';
-            if all(prev==0), prev = [f0, k0]; end
-            bestv = -Inf; bestfk = prev;
-            frange = max(1,prev(1)-da_f):min(Nf, prev(1)+da_f);
-            krange = max(1,prev(2)-da_k):min(Nk, prev(2)+da_k);
-            for fi = frange
-                for ki = krange
-                    val = Et(fi, ki, t, r);
-                    val = val - (aux_f*(fi-prev(1))^2 + aux_k*(ki-prev(2))^2);
-                    if val > bestv
-                        bestv = val;
-                        bestfk = [fi, ki];
-                    end
-                end
-            end
-            ccur(t, r, :) = bestfk;
-            ecur = ecur + bestv;
-        end
-    end
-    
-    % update best
-    if ecur > e
-        e = ecur;
-        c = ccur;
-    end
+if Nf == 1
+    df = 0;
+else
+    df = fs(2) - fs(1);
 end
 
+if Nk == 1
+    dk = 0;
+else
+    dk = ks(2) - ks(1);
+end
+
+Et = log(double(abs(C)) + eps^0.25);
+aux = 0.5*lambda*[df^2,dk^2];
+da = 5;
+ng = 5;
+seeds = unique(max(1,min(Nt,floor(linspace(Nt/(ng+1), ...
+    Nt-Nt/(ng+1),ng)))));
+c = zeros(Nt,Nr,2);
+e = -Inf;
+
+for ts = seeds
+    [seedValue,idx] = max(reshape(Et(:,:,ts,:),[],1));
+    [f0,k0,r0] = ind2sub([Nf,Nk,Nr],idx);
+    cc = zeros(Nt,Nr,2);
+    cc(ts,r0,:) = reshape([f0,k0],1,1,2);
+    score = seedValue;
+
+    timeOrder = [ts, ts+1:Nt, ts-1:-1:1];
+    spaceOrder = [r0, r0+1:Nr, r0-1:-1:1];
+    for t = timeOrder
+        for r = spaceOrder
+            if t == ts && r == r0
+                continue;
+            end
+            pred = zeros(0,2);
+            if t ~= ts
+                direction = sign(t-ts);
+                t1 = t-direction;
+                t2 = t-2*direction;
+                p1 = reshape(cc(t1,r,:),1,2);
+                p2 = p1; % constant extrapolation at a missing boundary
+                if t2 >= 1 && t2 <= Nt && cc(t2,r,1) > 0
+                    p2 = reshape(cc(t2,r,:),1,2);
+                end
+                pred(end+1,:) = 2*p1-p2;
+                centre = p1;
+            end
+            if r ~= r0
+                direction = sign(r-r0);
+                r1 = r-direction;
+                r2 = r-2*direction;
+                p1 = reshape(cc(t,r1,:),1,2);
+                p2 = p1;
+                if r2 >= 1 && r2 <= Nr && cc(t,r2,1) > 0
+                    p2 = reshape(cc(t,r2,:),1,2);
+                end
+                pred(end+1,:) = 2*p1-p2;
+                if t == ts
+                    centre = p1;
+                end
+            end
+
+            fi = max(1,centre(1)-da):min(Nf,centre(1)+da);
+            ki = max(1,centre(2)-da):min(Nk,centre(2)+da);
+            [F,K] = ndgrid(fi,ki);
+            value = Et(fi,ki,t,r);
+            for p = 1:size(pred,1)
+                value = value - aux(1)*(F-pred(p,1)).^2 ...
+                              - aux(2)*(K-pred(p,2)).^2;
+            end
+            [best,ind] = max(value(:));
+            cc(t,r,:) = reshape([F(ind),K(ind)],1,1,2);
+            score = score + best;
+        end
+    end
+    if score > e
+        c = cc;
+        e = score;
+    end
+end
 end
