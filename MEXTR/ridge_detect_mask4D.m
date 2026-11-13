@@ -5,7 +5,9 @@ function [mask, Cs] = ridge_detect_mask4D(C, fs, ks, nr, lambda, clwin_f, clwin_
 % Only this local rectangle is selected at an accepted (t,r).
 % threshold: amplitude threshold, independent of curvature penalty lambda.
 % If omitted, threshold=lambda reproduces the supplied brvmask convention.
-
+if nargin < 10 || isempty(threshold)
+    threshold = lambda;
+end
 [Nf,Nk,Nt,Nr] = size(C);
 [Cs,~] = ridge4D_mult(C,fs,ks,nr,lambda,clwin_f,clwin_k);
 mask = false(Nf,Nk,Nt,Nr,nr);
