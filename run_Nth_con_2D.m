@@ -1,7 +1,7 @@
 % Author: Karol Abratkiewicz
 % karol.abratkiewicz@pw.edu.pl
 % Warsaw University of technology
-% K. Abratkiewicz, P. Lewulis, "FArbitrary-Order Instantaneous Frequency
+% K. Abratkiewicz, P. Lewulis, "Arbitrary-Order Instantaneous Frequency
 % Estimation for Windowed Two-Dimensional Fourier Transform Concentration,"
 % in IEEE Signal Processing Letters, 2027
 
