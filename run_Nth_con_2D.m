@@ -40,11 +40,11 @@ T = size(signal, 1);
 R = size(signal, 2);
 r = t;
 
-hT             = Gab_Gaussian_Window(t, sigma_t, 0, 0, 0);
-hR             = Gab_Gaussian_Window(r, sigma_r, 0, 0, 0).';
-hRhT          = hR  .* hT;
+hT         = Gab_Gaussian_Window(t, sigma_t, 0, 0, 0);
+hR         = Gab_Gaussian_Window(r, sigma_r, 0, 0, 0).';
+hRhT       = hR  .* hT;
 omega_bins = (-NFFT_omega/2:NFFT_omega/2-1)/NFFT_omega;
-eta_bins = (-NFFT_eta/2:NFFT_eta/2-1)/NFFT_eta;
+eta_bins   = (-NFFT_eta/2:NFFT_eta/2-1)/NFFT_eta;
 W2DFT_original = db(fftshift(fftshift(fft2(signal .* hRhT),1),2));
 
 figure
